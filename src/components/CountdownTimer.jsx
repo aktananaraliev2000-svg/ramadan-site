@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 function getNextEvent(times, now = new Date()) {
   const events = [
-    { key: 'suhoor', time: times.suhoor },
-    { key: 'iftar', time: times.iftar },
+    { key: "suhoor", time: times.suhoor },
+    { key: "iftar", time: times.iftar },
   ]
     .map((event) => {
-      const [hours, minutes] = event.time.split(':').map(Number);
+      const [hours, minutes] = event.time.split(":").map(Number);
       const at = new Date(now);
       at.setHours(hours, minutes, 0, 0);
       if (at <= now) at.setDate(at.getDate() + 1);
@@ -27,7 +27,8 @@ function CountdownTimer({ lang, t, times }) {
     { value: Math.floor((totalSeconds % 3600) / 60), label: t.minutes },
     { value: totalSeconds % 60, label: t.seconds },
   ];
-  const eventLabel = event.key === 'suhoor' ? t.countdownSuhoor : t.countdownIftar;
+  const eventLabel =
+    event.key === "suhoor" ? t.countdownSuhoor : t.countdownIftar;
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(new Date()), 1000);
@@ -35,7 +36,11 @@ function CountdownTimer({ lang, t, times }) {
   }, []);
 
   return (
-    <section className="countdown-panel" aria-live="polite" aria-label={eventLabel}>
+    <section
+      className="countdown-panel"
+      aria-live="polite"
+      aria-label={eventLabel}
+    >
       <div className="countdown-caption">
         <span className="live-dot" />
         <span>{t.nextEvent}</span>
@@ -44,13 +49,13 @@ function CountdownTimer({ lang, t, times }) {
       <div className="countdown-units">
         {units.map((unit) => (
           <div className="countdown-unit" key={unit.label}>
-            <strong>{String(unit.value).padStart(2, '0')}</strong>
+            <strong>{String(unit.value).padStart(2, "0")}</strong>
             <span>{unit.label}</span>
           </div>
         ))}
       </div>
       <div className="countdown-event-time">
-        <span>{lang === 'ru' ? 'Начало в' : 'Башталат'}</span>
+        <span>{lang === "ru" ? "Начало в" : "Башталат"}</span>
         <strong>{event.time}</strong>
       </div>
     </section>
