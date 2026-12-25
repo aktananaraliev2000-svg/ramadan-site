@@ -33,15 +33,18 @@ const cities = [
 ];
 
 const navigationItems = [
-  { id: "home", label: "Башкы бет", icon: House },
-  { id: "quran", label: "Куран", icon: BookOpen },
-  { id: "calendar", label: "Календарь жана Намаз", icon: CalendarDays },
-  { id: "worship", label: "Зикр жана Таравих", icon: MoonStar },
-  { id: "hadith", label: "Хадистер китеби", icon: NotebookPen },
-  { id: "amal", label: "Хатм жана Амалдар", icon: ListChecks },
-  { id: "duas", label: "Дубалар жана Хадистер", icon: Sparkles },
-  { id: "journal", label: "Жеке күндөлүк", icon: NotebookPen },
-  { id: "ramadan", label: "Рамазан жана Садака", icon: Heart },
+  { id: "home", label: "Башкы бет", icon: House, subPage: null },
+  { id: "quran", label: "Куран", icon: BookOpen, subPage: null },
+  { id: "calendar", label: "Календарь", icon: CalendarDays, subPage: "calendar" },
+  { id: "prayer", label: "Намаз", icon: Clock3, subPage: "prayer" },
+  { id: "dhikr", label: "Зикр", icon: MoonStar, subPage: "dhikr" },
+  { id: "tarawih", label: "Таравих", icon: MoonStar, subPage: "tarawih" },
+  { id: "hadith", label: "Хадистер", icon: NotebookPen, subPage: null },
+  { id: "hatm", label: "Хатм", icon: ListChecks, subPage: "hatm" },
+  { id: "amal", label: "Амалдар", icon: ListChecks, subPage: "amal" },
+  { id: "duas", label: "Дубалар", icon: Sparkles, subPage: null },
+  { id: "sadaqa", label: "Садака", icon: Heart, subPage: "sadaqa" },
+  { id: "journal", label: "Жеке күндөлүк", icon: NotebookPen, subPage: null },
 ];
 
 const dayDua = {
@@ -319,8 +322,10 @@ function CountdownPanel({ times, cityLabel }) {
 
 function App() {
   const [activePage, setActivePage] = useState("home");
+  const [subPage, setSubPage] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
-  const [rotation, setRotation] = useState(0); // Add rotation state
+  const [rotation, setRotation] = useState(0);
+  const angleStep = 360 / navigationItems.length; // Add rotation state
   const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   const touchStartY = useRef(null);
   const [city, setCity] = useState("Bishkek");
@@ -390,11 +395,12 @@ function App() {
 
   const activeNavigationItem = navigationItems.find((item) => item.id === activePage);
 
-  function navigateTo(page) {
+  function navigateTo(page, sub = null) {
     setActivePage(page);
+    setSubPage(sub);
     setNavOpen(false);
     const index = navigationItems.findIndex(item => item.id === page);
-    setRotation(-index * 18);
+    setRotation(-index * angleStep);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -426,8 +432,8 @@ function App() {
       >
           <div className="orbit-line" aria-hidden="true" />
           <div className="active-indicator" />
-          {navigationItems.map(({ id, label }, index) => {
-              const angle = (index * 20 + rotation) * (Math.PI / 180);
+          {navigationItems.map(({ id, label, subPage: itemSubPage }, index) => {
+              const angle = (index * angleStep + rotation) * (Math.PI / 180);
               const centerX = isMobile ? -250 : -400;
               const radius = isMobile ? 140 : 220;
               const x = centerX + radius * Math.cos(angle);
@@ -436,9 +442,9 @@ function App() {
               return (
                 <motion.button
                   key={id}
-                  className={`orbit-item ${isActive ? 'active' : ''} text-[10px] px-2.5 py-1`}
+                  className={`orbit-item ${isActive ? 'active' : ''} text-xs px-3.5 py-1.5 whitespace-nowrap`}
                   style={{ position: 'fixed', left: `${x + (isMobile ? 140 : 260)}px`, top: `calc(50% + ${y}px)`, transform: 'translateY(-50%)' }}
-                  onClick={() => navigateTo(id)}
+                  onClick={() => navigateTo(id, itemSubPage)}
                   animate={{ scale: isActive ? 1 : 0.85, opacity: isActive ? 1 : 0.5 }}
                   transition={{ type: 'spring', stiffness: 15, damping: 22, mass: 2 }}
                 >
@@ -461,13 +467,13 @@ function App() {
             <Suspense fallback={<div className="tab-loading">Бөлүм жүктөлүүдө...</div>}>
               {activePage === "home" && <HomeTab Reveal={Reveal} MoonScene={MoonScene} CountdownPanel={CountdownPanel} cities={cities} city={city} setCity={setCity} calendar={calendar} navigateTo={navigateTo} />}
               {activePage === "quran" && <QuranTab />}
-              {activePage === "calendar" && <CalendarTab Reveal={Reveal} city={city} activeDay={activeDay} calendar={calendar} selectedDay={selectedDay} setSelectedDay={setSelectedDay} cities={cities} dayDua={dayDua} />}
-              {activePage === "worship" && <WorshipTab />}
+              {activePage === "calendar" && <CalendarTab Reveal={Reveal} city={city} activeDay={activeDay} calendar={calendar} selectedDay={selectedDay} setSelectedDay={setSelectedDay} cities={cities} dayDua={dayDua} subPage={subPage} />}
+              {activePage === "worship" && <WorshipTab subPage={subPage} />}
               {activePage === "hadith" && <HadithTab />}
-              {activePage === "amal" && <AmalTab />}
+              {activePage === "amal" && <AmalTab subPage={subPage} />}
               {activePage === "duas" && <DuasTab />}
               {activePage === "journal" && <JournalTab />}
-              {activePage === "ramadan" && <RamadanTab Reveal={Reveal} pledge={pledge} amount={amount} setAmount={setAmount} savedToday={savedToday} addedAmount={addedAmount} addSadaqa={addSadaqa} />}
+              {activePage === "ramadan" && <RamadanTab Reveal={Reveal} pledge={pledge} amount={amount} setAmount={setAmount} savedToday={savedToday} addedAmount={addedAmount} addSadaqa={addSadaqa} subPage={subPage} />}
             </Suspense>
           </motion.div>
         </AnimatePresence>

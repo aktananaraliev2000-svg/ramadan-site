@@ -1,7 +1,7 @@
 import { ArrowUpRight, Check, Heart } from "lucide-react";
 import { RamadanGuide } from "../components/RamadanSections.jsx";
 
-export default function RamadanTab({ Reveal, pledge, amount, setAmount, savedToday, addedAmount, addSadaqa }) {
+export default function RamadanTab({ Reveal, pledge, amount, setAmount, savedToday, addedAmount, addSadaqa, subPage }) {
   return (
     <>
       <section className="sadaqa-section" id="sadaqa">

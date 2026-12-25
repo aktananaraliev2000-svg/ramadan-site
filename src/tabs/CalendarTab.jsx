@@ -1,7 +1,7 @@
 import { MapPin, MoonStar, Sparkles, Sun } from "lucide-react";
 import { HijriPrayerCalendar } from "../components/RamadanSections.jsx";
 
-export default function CalendarTab({ Reveal, city, activeDay, calendar, selectedDay, setSelectedDay, cities, dayDua }) {
+export default function CalendarTab({ Reveal, city, activeDay, calendar, selectedDay, setSelectedDay, cities, dayDua, subPage }) {
   return (
     <>
       <HijriPrayerCalendar city={city} activeDay={activeDay} />

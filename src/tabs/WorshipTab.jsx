@@ -19,7 +19,7 @@ const benefits = [
   "Сабырдуулук, тартип жана эркти чыңдоо."
 ];
 
-export default function TarawihTab() {
+export default function TarawihTab({ subPage }) {
   const [completedNights, setCompletedNights] = useState(() => JSON.parse(localStorage.getItem("tarawih-nights")) || []);
   const [hadithIndex, setHadithIndex] = useState(0);
 
