@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Bookmark, ChevronLeft, ChevronRight, Loader2, Play, Pause, ChevronDown } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Play, Pause, Bookmark } from "lucide-react";
 
 const surahNamesKG = {
   1:"Фатиха",2:"Бакара",3:"Али Имран",4:"Ниса",5:"Маида",6:"Анъаам",7:"Аьраф",8:"Анфааль",
@@ -20,71 +20,206 @@ const surahNamesKG = {
   113:"Фалак",114:"Нас",
 };
 
-function renderTajweed(raw) {
-  const map = { m: '#f87171', p: '#f87171', o: '#f87171', q: '#60a5fa', g: '#4ade80', u: '#4ade80', w: '#4ade80', a: '#4ade80', f: '#fb923c', c: '#fb923c', i: '#fb923c', h: '#94a3b8', l: '#94a3b8', n: '#94a3b8' };
-  if (!raw) return "";
-  return raw.replace(/\[([a-z])(?::\d+)?\[([^\]]+)\]/gi, (_, code, text) => {
-    const c = map[code.toLowerCase()] || '#f8fafc';
-    return `<span style="color:${c};font-weight:600">${text}</span>`;
-  }).replace(/\[[^\]]*\]/g, '');
+const kyrgyzTranslations = {
+  1: [
+    "Бисмиллахир-рохманир-рохиим",
+    "Алхамду лиллахи роббил-ъааламиин",
+    "Ар-рохманир-рохиим",
+    "Маалики явмид-диин",
+    "Иййаака наъбуду ва иййаака настаъиин",
+    "Ихдинас-сироотол-мустакиим",
+    "Сироотол-лазиина анъамта ъалайхим гойрил-магдууби ъалайхим ва лад-дооллиин"
+  ]
+};
+
+const reciterFolders = {
+  "ar.alafasy": "Alafasy_128kbps",
+  "ar.abdulbasitmurattal": "Abdul_Basit_Murattal_192kbps"
+};
+
+const TAJWID_QALQALAH = "قطبجد";
+const TAJWID_GHUNNA = "نم";
+
+function renderTajwid(text) {
+  return [...text].map((char, index) => {
+    if (TAJWID_QALQALAH.includes(char)) {
+      return <span key={index} className="text-red-500 font-bold">{char}</span>;
+    }
+    if (TAJWID_GHUNNA.includes(char)) {
+      return <span key={index} className="text-red-500">{char}</span>;
+    }
+    return char;
+  });
 }
 
 export default function QuranReader() {
-  const [page, setPage] = useState(() => JSON.parse(localStorage.getItem("last-read-page")) || 1);
-  const [surahs, setSurahs] = useState([]);
+  const [activeSurah, setActiveSurah] = useState(1);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [activeAyah, setActiveAyah] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [reciter, setReciter] = useState("ar.alafasy");
-  const cache = useRef(new Map());
+  const [bookmark, setBookmark] = useState(() => {
+    try {
+      const saved = localStorage.getItem("quran_bookmark_v1");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  
+  const audioRef = useRef(new Audio());
+  const ayahRefs = useRef({});
 
-  useEffect(() => {
-    fetch("https://api.alquran.cloud/v1/surah").then(r => r.json()).then(d => setSurahs(d.data));
-  }, []);
+  const scrollToAyah = (ayahNumber) => {
+    if (ayahRefs.current[ayahNumber]) {
+      ayahRefs.current[ayahNumber].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
-    fetch(`https://api.alquran.cloud/v1/page/${page}/quran-tajweed`).then(r => r.json()).then(d => { setData(d.data); setLoading(false); });
-  }, [page]);
+    fetch(`https://api.alquran.cloud/v1/surah/${activeSurah}/editions/quran-uthmani`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.data && Array.isArray(d.data)) {
+            setData(d.data[0]);
+        }
+        setLoading(false);
+        setActiveAyah(null);
+      })
+      .catch(() => setLoading(false));
+  }, [activeSurah]);
 
-  const goToSurah = async (surahNumber) => {
-    const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`);
-    const d = (await res.json()).data;
-    setPage(d.ayahs[0].page);
+  const playAyah = (ayahNumber) => {
+    const folder = reciterFolders[reciter];
+    const surahStr = String(activeSurah).padStart(3, '0');
+    const ayahStr = String(ayahNumber).padStart(3, '0');
+    const audioUrl = `https://everyayah.com/data/${folder}/${surahStr}${ayahStr}.mp3`;
+    
+    audioRef.current.src = audioUrl;
+    audioRef.current.play().then(() => {
+        setActiveAyah(ayahNumber);
+        setIsPlaying(true);
+    }).catch(err => {
+        console.error("Audio error:", err);
+    });
+  };
+
+  const togglePlay = () => {
+    if (isPlaying) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+    } else {
+        if (activeAyah) {
+            playAyah(activeAyah);
+        } else {
+            playAyah(1);
+        }
+    }
+  };
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    const handleEnded = () => {
+        const nextAyah = activeAyah + 1;
+        if (data?.ayahs?.find(a => a.numberInSurah === nextAyah)) {
+            playAyah(nextAyah);
+        } else {
+            setIsPlaying(false);
+        }
+    };
+    audio.addEventListener('ended', handleEnded);
+    return () => audio.removeEventListener('ended', handleEnded);
+  }, [activeAyah, data, reciter]);
+
+  const handleBookmark = (surah, ayah) => {
+    const newBookmark = { surah, ayah };
+    setBookmark(newBookmark);
+    localStorage.setItem("quran_bookmark_v1", JSON.stringify(newBookmark));
   };
 
   return (
-    <div style={{minHeight: '100vh', background: '#05070e', color: '#f8fafc', padding: '20px'}}>
-        <style>{`
-            .toolbar { max-width: 900px; margin: 0 auto 20px; display: flex; justify-content: center; gap: 10px; padding: 10px; background: rgba(16, 41, 32, 0.6); backdrop-filter: blur(10px); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 12px; }
-            .nav-select { background: #061812; color: #d4af37; border: 1px solid rgba(212, 175, 55, 0.3); padding: 8px 12px; border-radius: 6px; cursor: pointer; outline: none; }
-            .mushaf-card { max-width: 900px; margin: 0 auto; background: rgba(6, 20, 15, 0.9); border: 2px double rgba(212, 175, 55, 0.4); border-radius: 20px; padding: 40px; }
-            .ayah-text { font-family: 'Amiri', serif; font-size: 32px; line-height: 2.5; text-align: justify; direction: rtl; }
-        `}</style>
-
-        <div className="toolbar">
-            <select className="nav-select" onChange={(e) => goToSurah(e.target.value)}>
-                <option value="">Сүрө тандоо...</option>
-                {surahs.map(s => <option key={s.number} value={s.number}>{s.number}. {s.name} ({surahNamesKG[s.number]})</option>)}
-            </select>
-            <button onClick={() => localStorage.setItem("last-read-page", page) || alert("Бет сакталды")} style={{background: 'transparent', border: '1px solid #d4af37', color: '#d4af37', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer'}}>Закладка</button>
-            <select className="nav-select" value={reciter} onChange={(e) => setReciter(e.target.value)}>
-                <option value="ar.alafasy">Мишари аль-Афаси</option>
-                <option value="ar.abdulbasitmurattal">Абдул Басит</option>
-            </select>
+    <div className="grid grid-cols-1 md:grid-cols-[300px,1fr] h-screen bg-[#071a12] text-white overflow-hidden">
+      <aside className="border-b md:border-b-0 md:border-r border-emerald-900/50 p-4 flex flex-col gap-4 overflow-y-auto max-h-[30vh] md:max-h-screen">
+        <div className="bg-[#16a34a] p-4 rounded-xl text-white cursor-pointer" onClick={() => activeAyah && scrollToAyah(activeAyah)}>
+           <p className="text-xs opacity-90">Азыркы сура:</p>
+           <h3 className="font-semibold text-lg">{surahNamesKG[activeSurah]} сүрөсү{activeAyah ? `, ${activeAyah}-аят` : ''}</h3>
+           {bookmark && (
+               <div className="mt-2 text-xs bg-emerald-900/50 p-2 rounded">
+                   <p>Белгиленген: {surahNamesKG[bookmark.surah]} сүрөсү, {bookmark.ayah}-аят</p>
+               </div>
+           )}
         </div>
+        <select className="bg-[#0b1b15] p-2 rounded-lg border border-emerald-900 md:hidden" value={activeSurah} onChange={(e) => setActiveSurah(e.target.value)}>
+           {Object.entries(surahNamesKG).map(([num, name]) => <option key={num} value={num}>{num}. {name}</option>)}
+        </select>
+        <div className="hidden md:flex flex-col overflow-y-auto flex-1 pr-2 space-y-1">
+          {Object.entries(surahNamesKG).map(([num, name]) => (
+            <button key={num} className={`w-full p-2 text-left rounded text-sm ${activeSurah == num ? 'bg-emerald-900/50 text-[#10b981]' : 'hover:bg-emerald-900/20'}`} onClick={() => setActiveSurah(num)}>
+                <span className="opacity-50 mr-2">{num}.</span> {name} сүрөсү
+            </button>
+          ))}
+        </div>
+      </aside>
+      
+      <main className="overflow-y-auto p-4 md:p-8">
+        {loading ? <div className="text-emerald-500">Жүктөлүүдө...</div> : data ? (
+            <>
+                <div className="text-center mb-6">
+                    <h1 className="text-3xl md:text-5xl mb-1 font-serif text-[#10b981]">{data.name}</h1>
+                    <h2 className="text-xl md:text-2xl text-emerald-200/90 mb-4">{surahNamesKG[activeSurah]} сүрөсү</h2>
+                    
+                    <div className="flex items-center justify-center gap-4 mb-4">
+                        <select className="bg-[#0b1b15] p-2 rounded-lg border border-emerald-900 text-sm" value={reciter} onChange={(e) => setReciter(e.target.value)}>
+                            <option value="ar.alafasy">Мишари аль-Афаси</option>
+                            <option value="ar.abdulbasitmurattal">Абдул Басит</option>
+                        </select>
+                        <button className="flex items-center gap-2 bg-[#16a34a] px-6 py-2 rounded-full text-sm" onClick={togglePlay}>
+                            {isPlaying ? <Pause size={18}/> : <Play size={18}/>} {isPlaying ? "Пауза" : "Угуу"}
+                        </button>
+                    </div>
+                </div>
+                
+                <div className="space-y-4">
+                    <div className="p-4 bg-emerald-950/30 rounded-lg border border-emerald-900/30">
+                        <p className="text-2xl text-right font-['Noto_Naskh_Arabic'] text-emerald-100" dir="rtl" lang="ar">{renderTajwid("أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ")}</p>
+                        <p className="text-sm text-emerald-200/80 mt-2">Аъузу биллахи минаш-шайтонир-рожиим</p>
+                    </div>
 
-        <div className="mushaf-card">
-            {loading ? <Loader2 className="animate-spin"/> : data && (
-                <div className="ayah-text">
-                    {data.ayahs.map(ayah => (
-                        <span key={ayah.number}>
-                            <span dangerouslySetInnerHTML={{__html: renderTajweed(ayah.text)}}/>
-                            <span style={{fontSize: '0.6em', border: '1px solid #d4af37', borderRadius: '50%', padding: '5px', margin: '0 5px', color: '#d4af37'}}>{ayah.numberInSurah}</span>
-                        </span>
+                    {data.ayahs.map((ayah, i) => (
+                        <div 
+                            key={ayah.number} 
+                            ref={el => ayahRefs.current[ayah.numberInSurah] = el}
+                            className={`p-4 md:p-6 rounded-lg transition-colors ${activeAyah === ayah.numberInSurah ? 'bg-emerald-950/60 border border-emerald-500/60' : 'border border-transparent'}`} 
+                            onClick={() => setActiveAyah(ayah.numberInSurah)}
+                        >
+                            <div className="flex justify-between items-start mb-3">
+                                <button 
+                                    className={`p-1 rounded hover:bg-emerald-800/50 ${bookmark?.surah === activeSurah && bookmark?.ayah === ayah.numberInSurah ? 'text-[#10b981]' : 'text-emerald-500'}`}
+                                    onClick={(e) => { e.stopPropagation(); handleBookmark(activeSurah, ayah.numberInSurah); }}
+                                    title="Белгилөө (Закрепить)"
+                                >
+                                    <Bookmark size={18} fill={bookmark?.surah === activeSurah && bookmark?.ayah === ayah.numberInSurah ? 'currentColor' : 'none'} />
+                                </button>
+                                <p className="text-3xl text-right font-['Noto_Naskh_Arabic'] leading-[2.2] flex-1" dir="rtl" lang="ar">
+                                    {renderTajwid(ayah.text)} 
+                                    <span className="text-xl text-[#10b981] ml-4 font-serif">﴿{i + 1}﴾</span>
+                                </p>
+                            </div>
+                            
+                            {/* Кыргызча котормосу (транскрипция) */}
+                            {kyrgyzTranslations[activeSurah] && kyrgyzTranslations[activeSurah][i] ? (
+                                <p className="text-sm md:text-base text-emerald-100/90 font-medium leading-relaxed mt-3">
+                                    {kyrgyzTranslations[activeSurah][i]}
+                                </p>
+                            ) : null}
+                        </div>
                     ))}
                 </div>
-            )}
-        </div>
+            </>
+        ) : <div className="text-red-500">Маалымат жүктөлгөн жок.</div>}
+      </main>
     </div>
   );
 }

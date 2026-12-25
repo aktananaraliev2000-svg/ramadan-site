@@ -399,7 +399,7 @@ function App() {
   }
 
   return (
-    <div className="experience min-h-screen">
+    <div className={`experience min-h-screen ${activePage === "quran" ? "quran-active" : ""}`}>
       <header className="topbar">
         <button className="wordmark" type="button" onClick={() => navigateTo("home")} aria-label="Башкы бет">
           <span className="wordmark-symbol"><MoonStar size={21} strokeWidth={1.4} /></span>
