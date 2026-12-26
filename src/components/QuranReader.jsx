@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Play, Pause, Bookmark, Copy, Share2, SkipBack, SkipForward, Volume2, ChevronRight } from "lucide-react";
 
 const surahNamesKG = {
@@ -30,7 +30,7 @@ const ayahCountKG = {
   61:14,62:11,63:11,64:18,65:12,66:12,67:30,68:52,69:52,70:44,
   71:28,72:28,73:20,74:56,75:40,76:31,77:50,78:40,79:46,80:42,
   81:29,82:19,83:36,84:25,85:22,86:17,87:19,88:26,89:30,90:20,
-  91:15,92:21,93:11,94:8,95:8,96:19,97:5,98:8,99:8,100:11,
+  91:15,92:21,93:11,94:8,95:8,96:19,97:5,98:8,99:8,100:8,
   101:11,102:8,103:3,104:9,105:5,106:4,107:7,108:3,109:6,110:3,
   111:5,112:4,113:5,114:6,
 };
@@ -53,6 +53,34 @@ const removeBismillah = (text) => {
   }
   return text;
 };
+
+const MushafCorner = ({ className, rotate = 0 }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ transform: `rotate(${rotate}deg)` }}>
+    <path d="M2 2h6v6M16 2h6v6M2 16v6h6M16 16v6h-6" stroke="#d4af37" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.75"/>
+    <path d="M6 2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM2 16a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM16 16a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z" fill="none" stroke="#0f5132" strokeWidth="1.5" opacity="0.55"/>
+  </svg>
+);
+
+const OrnamentalBand = ({ className = "" }) => (
+  <svg className={`block w-full h-7 sm:h-9 ${className}`} viewBox="0 0 600 36" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="600" height="36" fill="#06281c"/>
+    <rect width="600" height="1.5" fill="#d4af37" opacity="0.85"/>
+    <rect y="34.5" width="600" height="1.5" fill="#d4af37" opacity="0.85"/>
+    <g fill="#d4af37" opacity="0.8">
+      {Array.from({ length: 15 }).map((_, i) => {
+        const x = i * 40 + 20;
+        return (
+          <g key={i}>
+            <circle cx={x} cy="18" r="5.5" fill="none" stroke="#0f5132" strokeWidth="2"/>
+            <circle cx={x} cy="18" r="2" fill="#d4af37"/>
+            <path d={`M${x} 8.5c2.2-4.5 6-4.5 8 0M${x} 27.5c2.2 4.5 6 4.5 8 0M${x - 8} 18c-4.5-2.2-4.5-6 0-8M${x + 8} 18c4.5-2.2 4.5-6 0-8`} stroke="#0f5132" strokeWidth="1.5" fill="none"/>
+          </g>
+        );
+      })}
+    </g>
+    <path d="M0 36h600" stroke="#0f5132" strokeWidth="1" opacity="0.6"/>
+  </svg>
+);
 
 export default function QuranReader() {
   const [activeSurah, setActiveSurah] = useState(1);
@@ -103,6 +131,10 @@ export default function QuranReader() {
       });
   }, [activeSurah]);
 
+  const ayahs = useMemo(() => {
+    return data?.ayahs?.filter(a => removeBismillah(a.text).trim().length > 0) || [];
+  }, [data]);
+
   const playAyah = (ayahNumber) => {
     const folder = reciterFolders[reciter];
     const surahStr = String(activeSurah).padStart(3, '0');
@@ -110,8 +142,8 @@ export default function QuranReader() {
     const audioUrl = `https://everyayah.com/data/${folder}/${surahStr}${ayahStr}.mp3`;
 
     audioRef.current.src = audioUrl;
+    setActiveAyah(ayahNumber);
     audioRef.current.play().then(() => {
-      setActiveAyah(ayahNumber);
       setIsPlaying(true);
     }).catch(err => {
       console.error("Audio error:", err);
@@ -140,7 +172,7 @@ export default function QuranReader() {
   const playNext = () => {
     if (activeAyah) {
       const nextAyah = activeAyah + 1;
-      if (data?.ayahs?.find(a => a.numberInSurah === nextAyah)) {
+      if (ayahs.find(a => a.numberInSurah === nextAyah)) {
         playAyah(nextAyah);
       }
     }
@@ -150,7 +182,7 @@ export default function QuranReader() {
     const audio = audioRef.current;
     const handleEnded = () => {
       const nextAyah = activeAyah + 1;
-      if (data?.ayahs?.find(a => a.numberInSurah === nextAyah)) {
+      if (ayahs.find(a => a.numberInSurah === nextAyah)) {
         playAyah(nextAyah);
       } else {
         setIsPlaying(false);
@@ -158,7 +190,7 @@ export default function QuranReader() {
     };
     audio.addEventListener('ended', handleEnded);
     return () => audio.removeEventListener('ended', handleEnded);
-  }, [activeAyah, data, reciter]);
+  }, [activeAyah, ayahs, reciter]);
 
   const handleBookmark = (surah, ayah) => {
     const newBookmark = { surah, ayah };
@@ -188,61 +220,69 @@ export default function QuranReader() {
     name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const fontSizeStyles = {
-    1: "text-2xl sm:text-3xl",
-    2: "text-3xl sm:text-4xl",
-    3: "text-4xl sm:text-5xl",
-  };
-
   return (
-    <div className="min-h-screen bg-[#071a12] text-white p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-6 h-[calc(100vh-4rem)] md:pl-44 lg:pl-48">
+    <div className="min-h-screen bg-[#061c14] text-[#fdfbf7] p-1 sm:p-2.5 lg:p-4">
+      {/* Mobile top bar: compact surah selector */}
+      <div className="lg:hidden mb-3">
+        <div className="bg-[#16a34a]/90 rounded-xl p-2.5 text-white mb-2.5 cursor-pointer" onClick={() => activeAyah && scrollToAyah(activeAyah)}>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-emerald-50 text-xs font-bold">Азыркы:</span>
+          </div>
+          <h3 className="font-semibold text-sm">{surahNamesKG[activeSurah]} сүрөсү{activeAyah ? `, ${activeAyah}-аят` : ''}</h3>
+        </div>
+        <select
+          className="bg-[#04100b] border border-emerald-500/20 rounded-xl px-3 py-2 text-sm w-full focus:border-emerald-400 focus:outline-none"
+          value={activeSurah}
+          onChange={(e) => setActiveSurah(Number(e.target.value))}
+        >
+          {Object.entries(surahNamesKG).map(([num, name]) => (
+            <option key={num} value={num}>{num}. {name} сүрөсү</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-4 h-full">
         
-        {/* Left Column: Navigation Panel */}
-        <aside className="bg-[#061811] border border-emerald-500/20 rounded-2xl p-4 flex flex-col h-full overflow-hidden">
-          {/* Active surah bar */}
-          <div className="bg-[#16a34a] rounded-xl p-3 text-white mb-4 cursor-pointer" onClick={() => activeAyah && scrollToAyah(activeAyah)}>
+        {/* Left Column: Navigation Panel (desktop only) */}
+        <aside className="hidden lg:block bg-[#04100b] border border-emerald-500/20 rounded-2xl p-3 flex flex-col h-full overflow-hidden">
+          <div className="bg-[#16a34a]/90 rounded-xl p-2.5 text-white mb-3 cursor-pointer" onClick={() => activeAyah && scrollToAyah(activeAyah)}>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-emerald-50 text-xs font-bold">Азыркы:</span>
             </div>
-            <h3 className="font-semibold text-lg">{surahNamesKG[activeSurah]} сүрөсү{activeAyah ? `, ${activeAyah}-аят` : ''}</h3>
+            <h3 className="font-semibold text-sm">{surahNamesKG[activeSurah]} сүрөсү{activeAyah ? `, ${activeAyah}-аят` : ''}</h3>
           </div>
 
-          {/* Search */}
-          <div className="relative mb-4">
-            <div className="absolute left-2 top-2.5 text-emerald-400 text-xs">
-              🔍
-            </div>
+          <div className="relative mb-3">
+            <div className="absolute left-2 top-2.5 text-emerald-400 text-xs">🔍</div>
             <input
               type="text"
               placeholder="Сүрөлөрдү издөө..."
-              className="bg-[#04100b] border border-emerald-500/20 rounded-xl px-3 py-2 text-sm w-full pl-8 pr-3 focus:border-emerald-400 focus:outline-none"
+              className="bg-[#020a07] border border-emerald-500/20 rounded-xl px-3 py-2 text-xs w-full pl-8 pr-3 focus:border-emerald-400 focus:outline-none"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
 
-          {/* Surah list */}
-          <div className="h-[540px] overflow-y-auto space-y-2 pr-12 flex-1">
+          <div className="h-full overflow-y-auto space-y-2 pr-10 flex-1">
             {filteredSurahs.map(([num, name]) => {
               const isActive = activeSurah == num;
               const isBookmarked = bookmark?.surah == num && (!bookmark?.ayah || bookmark.ayah === 1);
               return (
                 <button
                   key={num}
-                  className={`w-full p-2 text-left rounded-xl text-sm transition-all duration-200 cursor-pointer ${isActive ? 'border-amber-400/60 bg-gradient-to-r from-emerald-900/60 to-amber-500/10 border-2' : 'hover:bg-emerald-900/20 hover:border-emerald-500/30 border border-transparent'}`}
+                  className={`w-full p-2 text-left rounded-xl text-xs transition-all duration-200 cursor-pointer ${isActive ? 'border-amber-400/60 bg-gradient-to-r from-emerald-900/60 to-amber-500/10 border-2' : 'hover:bg-emerald-900/20 hover:border-emerald-500/30 border border-transparent'}`}
                   onClick={() => setActiveSurah(Number(num))}
                 >
                   <div className="flex justify-between items-start">
                     <div className="flex-1">
                       <div className="flex items-center gap-1 mb-0.5">
-                        <span className="opacity-60 text-xs">{num}.</span>
+                        <span className="opacity-60 text-[10px]">{num}.</span>
                         <span className="font-semibold">{name} сүрөсү</span>
                       </div>
-                      <p className="text-xs text-emerald-400/60">{ayahCountKG[num] || 0} аят</p>
+                      <p className="text-[10px] text-emerald-400/60">{ayahCountKG[num] || 0} аят</p>
                     </div>
                     <div className="text-emerald-500/70">
-                      {isBookmarked ? <Bookmark size={16} fill="currentColor" /> : <ChevronRight size={14} strokeWidth={2} />}
+                      {isBookmarked ? <Bookmark size={14} fill="currentColor" /> : <ChevronRight size={12} strokeWidth={2} />}
                     </div>
                   </div>
                 </button>
@@ -252,140 +292,190 @@ export default function QuranReader() {
         </aside>
 
         {/* Right Column: Premium Mushaf Card */}
-        <main className="bg-gradient-to-b from-[#082117] to-[#04120c] border border-amber-400/35 rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden h-full flex flex-col">
+        <main className="relative h-full lg:h-[calc(100vh-2.5rem)] flex flex-col overflow-hidden">
           
-          {/* Surah header */}
-          <div className="mb-6 text-right">
-            <h1 className="text-3xl sm:text-4xl font-['Scheherazade_New','Amiri_Quran',serif] text-amber-300 mb-1" dir="rtl" lang="ar">
-              ✦ {data?.name?.startsWith('سُورَة') ? data.name : `سُورَةُ ${data?.name}`} ✦
-            </h1>
-            <h2 className="text-xl text-emerald-200/90">{surahNamesKG[activeSurah]} сүрөсү — {ayahCountKG[activeSurah]} аят</h2>
-          </div>
+          {/* Outer ornamental frame: deep green gold pattern */}
+          <div className="relative z-10 flex flex-col h-full w-full rounded-xl sm:rounded-2xl overflow-hidden bg-[#061c14] border-2 border-amber-400/70">
+            
+            {/* Ornamental SVG background pattern */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-40" viewBox="0 0 600 900" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <pattern id="arabesque" width="48" height="48" patternUnits="userSpaceOnUse">
+                  <path d="M24 6a18 18 0 0 1 18 18 18 18 0 0 1-18 18 18 18 0 0 1-18-18 18 18 0 0 1 18-18z" fill="none" stroke="#0f5132" strokeWidth="1"/>
+                  <circle cx="24" cy="24" r="5" fill="#d4af37" opacity="0.35"/>
+                  <path d="M24 0v12M24 36v12M0 24h12M36 24h12" stroke="#0f5132" strokeWidth="1" opacity="0.4"/>
+                </pattern>
+              </defs>
+              <rect width="600" height="900" fill="#0f5132" opacity="0.18"/>
+              <rect width="600" height="900" fill="url(#arabesque)"/>
+            </svg>
+            
+            {/* Inner emerald frame */}
+            <div className="absolute inset-1.5 sm:inset-2 border border-emerald-400/50 pointer-events-none" />
+            
+            {/* Content */}
+            <div className="relative z-10 flex flex-col h-full w-full p-2.5 sm:p-6">
+              
+              {/* Top ornamental band */}
+              <OrnamentalBand className="rounded-t-lg mb-2.5 sm:mb-4" />
 
-          {/* Audio panel */}
-          <div className="bg-[#05150f]/90 border border-emerald-500/20 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-4 mb-6">
-            <div className="flex items-center gap-3">
-              <label className="text-xs text-emerald-300/70">Чец:</label>
-              <select
-                className="bg-transparent border-none text-emerald-100 text-sm focus:outline-none cursor-pointer"
-                value={reciter}
-                onChange={(e) => setReciter(e.target.value)}
-              >
-                <option value="ar.alafasy">Мишари аль-Афаси</option>
-                <option value="ar.abdulbasitmurattal">Абдул Басит</option>
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <button
-                className="w-10 h-10 rounded-full bg-emerald-900/50 border border-emerald-500/30 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-300 transition-colors"
-                onClick={playPrevious}
-                title="Өмнөгө аят"
-              >
-                <SkipBack size={18} />
-              </button>
-              <button
-                className="w-11 h-11 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-lg shadow-amber-500/20 flex items-center justify-center text-lg transition-all hover:scale-105 active:scale-95"
-                onClick={togglePlay}
-                title={isPlaying ? "Пауза" : "Аудио угуу"}
-              >
-                {isPlaying ? <Pause size={20} /> : <Play size={20} />}
-              </button>
-              <button
-                className="w-10 h-10 rounded-full bg-emerald-900/50 border border-emerald-500/30 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-300 transition-colors"
-                onClick={playNext}
-                title="Келечек аят"
-              >
-                <SkipForward size={18} />
-              </button>
-              <div className="flex-1 h-1 bg-emerald-900/30 rounded-full mx-4">
-                <div className="h-1 bg-amber-400 rounded-full" style={{ width: isPlaying ? 30 : 0 }}></div>
+              {/* Section 1: Surah header cartouche */}
+              <div className="mushaf-header border-2 border-amber-400/70 bg-[#061c14]/60 rounded-lg text-right px-2.5 sm:px-4 py-3 sm:py-4">
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-['Scheherazade_New','Amiri_Quran',serif] text-amber-300 mb-1" dir="rtl" lang="ar">
+                  ✦ {data?.name?.startsWith('سُورَة') ? data.name : `سُورَةُ ${data?.name}`} ✦
+                </h1>
+                <h2 className="text-xs sm:text-sm text-emerald-200/90 tracking-wider uppercase">
+                  {surahNamesKG[activeSurah]} сүрөсү — {ayahCountKG[activeSurah]} аят
+                </h2>
               </div>
-              <button
-                className="w-10 h-10 rounded-full bg-emerald-900/50 border border-emerald-500/30 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-300 transition-colors"
-                title="Саз"
-              >
-                <Volume2 size={18} />
-              </button>
+
+              {/* Compact glass audio player panel */}
+              <div className="mt-2.5 sm:mt-4 bg-white/5 backdrop-blur-sm border border-emerald-400/30 rounded-lg px-2.5 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                <div className="flex items-center gap-2">
+                  <label className="text-[10px] sm:text-xs text-emerald-300/70">Чец:</label>
+                  <select
+                    className="bg-transparent border-none text-emerald-100 text-[10px] sm:text-sm focus:outline-none cursor-pointer"
+                    value={reciter}
+                    onChange={(e) => setReciter(e.target.value)}
+                  >
+                    <option value="ar.alafasy">Мишари аль-Афаси</option>
+                    <option value="ar.abdulbasitmurattal">Абдул Басит</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-1 max-w-sm">
+                  <button
+                    className="w-8 sm:w-9 h-8 sm:h-9 rounded-full bg-emerald-900/50 border border-emerald-500/30 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-300 transition-colors"
+                    onClick={playPrevious}
+                    title="Өмнөгө аят"
+                  >
+                    <SkipBack size={14} />
+                  </button>
+                  <button
+                    className="w-9 sm:w-10 h-9 sm:h-10 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-emerald-950 shadow-lg shadow-amber-500/20 flex items-center justify-center text-lg transition-all hover:scale-105 active:scale-95"
+                    onClick={togglePlay}
+                    title={isPlaying ? "Пауза" : "Аудио угуу"}
+                  >
+                    {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+                  </button>
+                  <button
+                    className="w-8 sm:w-9 h-8 sm:h-9 rounded-full bg-emerald-900/50 border border-emerald-500/30 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-300 transition-colors"
+                    onClick={playNext}
+                    title="Келечек аят"
+                  >
+                    <SkipForward size={14} />
+                  </button>
+                  <div className="flex-1 h-1 bg-emerald-900/30 rounded-full mx-2 sm:mx-4">
+                    <div className="h-1 bg-amber-400 rounded-full" style={{ width: isPlaying ? 30 : 0 }}></div>
+                  </div>
+                  <button
+                    className="w-8 sm:w-9 h-8 sm:h-9 rounded-full bg-emerald-900/50 border border-emerald-500/30 hover:bg-emerald-500/20 flex items-center justify-center text-emerald-300 transition-colors"
+                    title="Саз"
+                  >
+                    <Volume2 size={14} />
+                  </button>
+                </div>
+
+                <div className="text-[9px] sm:text-[10px] text-emerald-400/60">
+                  {isPlaying ? "Аудио угуу" : "Тайында"}
+                </div>
+              </div>
+
+              {/* Section 2: Ayah text block with inner gold-emerald frame and SVG corner ornaments */}
+              <div className="mushaf-text-section flex-1 overflow-y-auto relative border-2 border-amber-400/40 border border-emerald-400/50 bg-[#082117]/30 rounded-lg mt-2.5 sm:mt-4 min-h-0">
+                
+                {/* Corner ornaments */}
+                <div className="absolute top-2 left-2 text-[#d4af37]/30 pointer-events-none">
+                  <MushafCorner className="w-4 h-4 sm:w-6 sm:h-6" rotate={0} />
+                </div>
+                <div className="absolute top-2 right-2 text-[#d4af37]/30 pointer-events-none">
+                  <MushafCorner className="w-4 h-4 sm:w-6 sm:h-6" rotate={180} />
+                </div>
+                <div className="absolute bottom-2 left-2 text-[#d4af37]/30 pointer-events-none">
+                  <MushafCorner className="w-4 h-4 sm:w-6 sm:h-6" rotate={270} />
+                </div>
+                <div className="absolute bottom-2 right-2 text-[#d4af37]/30 pointer-events-none">
+                  <MushafCorner className="w-4 h-4 sm:w-6 sm:h-6" rotate={90} />
+                </div>
+
+                {/* Istiaza block */}
+                <div className="border border-amber-400/25 bg-emerald-950/40 rounded-lg py-1.5 sm:py-2 px-5 sm:px-8 max-w-md mx-auto my-2.5 sm:my-4 text-center">
+                  <p className="text-lg sm:text-xl text-amber-100 font-['Scheherazade_New','Amiri_Quran',serif]" dir="rtl" lang="ar">
+                    أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ
+                  </p>
+                  <p className="text-[10px] sm:text-xs text-emerald-300/70 mt-1">Аъузу биллахи минаш-шайтонир-рожиим</p>
+                </div>
+
+                {/* Ayah text flow: text first, then ayah number at the end (RTL) */}
+                <div dir="rtl" lang="ar" className="text-justify select-none px-1.5 sm:px-2 py-2 sm:py-4 text-xl sm:text-2xl lg:text-3xl leading-[2.4] font-['Scheherazade_New','Amiri_Quran',serif] mb-2 sm:mb-4">
+                  {ayahs.map((ayah, i) => (
+                    <span
+                      key={ayah.number}
+                      ref={el => ayahRefs.current[ayah.numberInSurah] = el}
+                      className={`inline cursor-pointer transition-colors duration-200 hover:text-amber-200 ${activeAyah === ayah.numberInSurah ? 'text-amber-200' : ''}`}
+                      onClick={() => playAyah(ayah.numberInSurah)}
+                    >
+                      {removeBismillah(ayah.text)}
+                      <span className={`inline mx-1 font-normal ${activeAyah === ayah.numberInSurah ? 'text-amber-300' : 'text-emerald-400'}`}>﴿{ayah.numberInSurah}﴾</span>{' '}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Bottom ornamental band */}
+              <OrnamentalBand className="rounded-b-lg mt-2.5 sm:mt-4" />
             </div>
-
-            <div className="text-[10px] text-emerald-400/60">
-              {isPlaying ? "Аудио угуу" : "Тайында"}
-            </div>
-          </div>
-
-          {/* Istiaza block */}
-          <div className="border border-amber-400/25 bg-emerald-950/40 rounded-xl py-2.5 px-8 max-w-md mx-auto my-6 text-center">
-            <p className="text-xl text-amber-100 font-['Scheherazade_New','Amiri_Quran',serif]" dir="rtl" lang="ar">
-              أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ
-            </p>
-            <p className="text-xs text-emerald-300/70 mt-1">Аъузу биллахи минаш-шайтонир-рожиим</p>
-          </div>
-
-          {/* Ayah text flow */}
-          <div dir="rtl" lang="ar" className="flex-1 overflow-y-auto [direction:rtl] [unicode-bidi:embed] text-right leading-[2.3] text-2xl sm:text-3xl text-justify font-['Scheherazade_New','Amiri_Quran',serif] mb-6 pr-4">
-            {data?.ayahs.map((ayah, i) => (
-              <span
-                key={ayah.number}
-                ref={el => ayahRefs.current[ayah.numberInSurah] = el}
-                className="inline-block cursor-pointer transition-colors duration-200"
-                onClick={() => setActiveAyah(ayah.numberInSurah)}
-              >
-                {removeBismillah(ayah.text)}
-                <span className="inline-flex items-center justify-center mx-1.5 text-emerald-400 font-normal ml-4">﴿{ayah.numberInSurah}﴾</span>{' '}
-              </span>
-            ))}
           </div>
 
           {/* Bottom translation panel */}
-          <div className="bg-[#04110c] border border-emerald-500/25 rounded-xl p-4 mt-6">
+          <div className="bg-[#020a07] border border-emerald-500/25 rounded-xl p-2.5 sm:p-4 mt-2.5 sm:mt-4">
             {activeAyah && data && (
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 <div className="text-right">
                   <p className="text-sm text-emerald-300/80 font-medium leading-relaxed">
                     {data.ayahs.find(a => a.numberInSurah === activeAyah)?.text || ''}
                   </p>
                 </div>
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-emerald-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-500/10">
                   <button
-                    className="flex items-center gap-2 bg-gradient-to-r from-amber-400 to-amber-500 text-emerald-950 px-3 py-2 rounded-lg text-xs font-bold shadow-lg shadow-amber-500/20 hover:from-amber-300 hover:to-amber-400 transition-all"
+                    className="flex items-center gap-2 bg-gradient-to-r from-amber-400 to-amber-500 text-emerald-950 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-bold shadow-lg shadow-amber-500/20 hover:from-amber-300 hover:to-amber-400 transition-all"
                     onClick={() => handleBookmark(activeSurah, activeAyah)}
                     title="Белгилөө (Закрепить)"
                   >
-                    <Bookmark size={16} /> Белгилөө
+                    <Bookmark size={14} /> Белгилөө
                   </button>
                   <button
-                    className="flex items-center gap-2 bg-emerald-900/50 border border-emerald-500/30 text-emerald-300 px-3 py-2 rounded-lg text-xs hover:bg-emerald-500/20 transition-all"
+                    className="flex items-center gap-2 bg-emerald-900/50 border border-emerald-500/30 text-emerald-300 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs hover:bg-emerald-500/20 transition-all"
                     onClick={() => handleCopy(data.ayahs.find(a => a.numberInSurah === activeAyah)?.text || '')}
                     title="Көчүрүү"
                   >
-                    <Copy size={16} /> Көчүрүү
+                    <Copy size={14} /> Көчүрүү
                   </button>
                   <button
-                    className="flex items-center gap-2 bg-emerald-900/50 border border-emerald-500/30 text-emerald-300 px-3 py-2 rounded-lg text-xs hover:bg-emerald-500/20 transition-all"
+                    className="flex items-center gap-2 bg-emerald-900/50 border border-emerald-500/30 text-emerald-300 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs hover:bg-emerald-500/20 transition-all"
                     onClick={() => handleShare(activeSurah, activeAyah, data.ayahs.find(a => a.numberInSurah === activeAyah)?.text || '')}
                     title="Бөлүшүү"
                   >
-                    <Share2 size={16} /> Бөлүшүү
+                    <Share2 size={14} /> Бөлүшүү
                   </button>
                 </div>
               </div>
             )}
             {!activeAyah && (
-              <div className="text-center text-emerald-400/50 text-sm py-4">
-                Аяты танданг간да өлкөө translation көрүнүп калат
+              <div className="text-center text-emerald-400/50 text-[10px] sm:text-xs py-3">
+                Котормосун жана окулушун көрүү үчүн каалаган аятты басыңыз
               </div>
             )}
           </div>
 
           {/* Notifications */}
           {copyNotification && (
-            <div className="absolute top-4 right-4 bg-emerald-900 border border-emerald-400/50 text-emerald-100 px-4 py-2 rounded-lg text-sm shadow-lg">
+            <div className="absolute top-3 right-3 bg-emerald-900 border border-emerald-400/50 text-emerald-100 px-3 py-1.5 rounded-lg text-[10px] shadow-lg">
               Көчүрүлдү!
             </div>
           )}
           {shareNotification && (
-            <div className="absolute top-4 right-4 bg-emerald-900 border border-emerald-400/50 text-emerald-100 px-4 py-2 rounded-lg text-sm shadow-lg">
+            <div className="absolute top-3 right-3 bg-emerald-900 border border-emerald-400/50 text-emerald-100 px-3 py-1.5 rounded-lg text-[10px] shadow-lg">
               Бөлүшүү мүмкүнчүлүгү жок
             </div>
           )}
@@ -393,7 +483,7 @@ export default function QuranReader() {
       </div>
 
       {loading && (
-        <div className="fixed inset-0 bg-[#071a12]/90 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 bg-[#061c14]/95 z-50 flex items-center justify-center">
           <div className="text-emerald-400 animate-pulse">Жүктөлүүдө...</div>
         </div>
       )}
